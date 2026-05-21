@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ctOS">
+<meta name="theme-color" content="#000000">
+<title>ctOS Mobile — Watch Dogs</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --green: #00ff41;
+    --green-dim: #00aa2b;
+    --green-dark: #004d12;
+    --bg: #000000;
+    --bg2: #050f05;
+    --bg3: #0a1a0a;
+    --border: #00ff4133;
+    --red: #ff2222;
+    --orange: #ff8800;
+    --blue: #00aaff;
+    --white: #ccffcc;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* SCANLINES */
+  body::before {
+    content:'';
+    position:fixed;
+    top:0; left:0; right:0; bottom:0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events:none;
+    z-index:9999;
+  }
+
+  /* VIGNETTE */
+  body::after {
+    content:'';
+    position:fixed;
+    top:0; left:0; right:0; bottom:0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.7) 100%);
+    pointer-events:none;
+    z-index:9998;
+  }
+
+  /* GLITCH TEXT */
+  @keyframes glitch {
+    0%,100%{text-shadow:2px 0 var(--red),-2px 0 var(--blue);}
+    33%{text-shadow:-2px 0 var(--red),2px 0 var(--blue);}
+    66%{text-shadow:2px 0 var(--blue),-2px 0 var(--red);}
+  }
+  @keyframes flicker {
+    0%,100%{opacity:1}
+    92%{opacity:1}
+    93%{opacity:0.7}
+    94%{opacity:1}
+    96%{opacity:0.8}
+    97%{opacity:1}
+  }
+  @keyframes scanline-move {
+    0%{transform:translateY(-100%)}
+    100%{transform:translateY(100vh)}
+  }
+  @keyframes pulse-border {
+    0%,100%{border-color:var(--green-dim);}
+    50%{border-color:var(--green);}
+  }
+  @keyframes blink {
+    0%,100%{opacity:1} 50%{opacity:0}
+  }
+  @keyframes fadeIn {
+    from{opacity:0;transform:translateY(10px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  @keyframes matrix-rain {
+    0%{opacity:0;transform:translateY(-20px)}
+    10%{opacity:1}
+    90%{opacity:0.5}
+    100%{opacity:0;transform:translateY(100px)}
+  }
+
+  .moving-scanline {
+    position:fixed;
+    top:0; left:0; right:0;
+    height:3px;
+    background: linear-gradient(transparent, rgba(0,255,65,0.15), transparent);
+    animation: scanline-move 4s linear infinite;
+    pointer-events:none;
+    z-index:9997;
+  }
+
+  /* BOOT SCREEN */
+  #boot {
+    position:fixed;
+    inset:0;
+    background:var(--bg);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    z-index:1000;
+    animation: flicker 3s infinite;
+  }
+  #boot .logo {
+    font-family:'Orbitron',sans-serif;
+    font-size:2.5rem;
+    font-weight:900;
+    letter-spacing:0.3em;
+    animation: glitch 0.5s infinite;
+    margin-bottom:0.5rem;
+  }
+  #boot .sub {
+    font-size:0.7rem;
+    letter-spacing:0.3em;
+    color:var(--green-dim);
+    margin-bottom:2rem;
+  }
+  #boot .boot-log {
+    font-size:0.65rem;
+    color:var(--green-dim);
+    text-align:left;
+    width:80%;
+    max-width:300px;
+    height:120px;
+    overflow:hidden;
+    line-height:1.8;
+  }
+  #boot .boot-bar-wrap {
+    width:80%;
+    max-width:300px;
+    border:1px solid var(--green-dim);
+    height:4px;
+    margin-top:1rem;
+    overflow:hidden;
+  }
+  #boot .boot-bar {
+    height:100%;
+    background:var(--green);
+    width:0%;
+    transition:width 0.1s;
+    box-shadow:0 0 8px var(--green);
+  }
+
+  /* MAIN APP */
+  #app {
+    display:none;
+    flex-direction:column;
+    height:100dvh;
+    overflow:hidden;
+  }
+
+  /* STATUS BAR */
+  .status-bar {
+    background:rgba(0,10,0,0.9);
+    border-bottom:1px solid var(--border);
+    padding:6px 12px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-size:0.6rem;
+    color:var(--green-dim);
+    backdrop-filter:blur(10px);
+  }
+  .status-bar .sys-id {
+    font-family:'Orbitron',sans-serif;
+    font-size:0.65rem;
+    color:var(--green);
+    letter-spacing:0.15em;
+    animation: glitch 3s infinite;
+  }
+  .status-bar .indicators {
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .status-dot {
+    width:5px;height:5px;
+    border-radius:50%;
+    background:var(--green);
+    box-shadow:0 0 4px var(--green);
+    animation:blink 2s infinite;
+  }
+  .status-dot.red{background:var(--red);box-shadow:0 0 4px var(--red);}
+
+  /* NAV */
+  .nav-bar {
+    background:rgba(0,5,0,0.95);
+    border-bottom:1px solid var(--border);
+    display:flex;
+    overflow-x:auto;
+    scrollbar-width:none;
+    padding:0 4px;
+  }
+  .nav-bar::-webkit-scrollbar{display:none;}
+  .nav-btn {
+    flex-shrink:0;
+    padding:8px 12px;
+    font-family:'Share Tech Mono',monospace;
+    font-size:0.58rem;
+    color:var(--green-dim);
+    background:none;
+    border:none;
+    border-bottom:2px solid transparent;
+    cursor:pointer;
+    letter-spacing:0.1em;
+    white-space:nowrap;
+    transition:all 0.2s;
+  }
+  .nav-btn.active {
+    color:var(--green);
+    border-bottom-color:var(--green);
+    text-shadow:0 0 8px var(--green);
+  }
+
+  /* CONTENT */
+  .content {
+    flex:1;
+    overflow-y:auto;
+    overflow-x:hidden;
+    padding:12px;
+    scrollbar-width:thin;
+    scrollbar-color: var(--green-dark) transparent;
+  }
+  .content::-webkit-scrollbar{width:3px;}
+  .content::-webkit-scrollbar-track{background:transparent;}
+  .content::-webkit-scrollbar-thumb{background:var(--green-dark);}
+
+  /* PANELS */
+  .panel { display:none; animation:fadeIn 0.3s ease; }
+  .panel.active { display:block; }
+
+  /* CARDS */
+  .card {
+    background:var(--bg2);
+    border:1px solid var(--border);
+    border-radius:2px;
+    padding:12px;
+    margin-bottom:10px;
+    position:relative;
+    overflow:hidden;
+    animation: pulse-border 3s infinite;
+  }
+  .card::before {
+    content:'';
+    position:absolute;
+    top:0;left:0;right:0;
+    height:1px;
+    background:linear-gradient(90deg,transparent,var(--green),transparent);
+    opacity:0.5;
+  }
+  .card-title {
+    font-family:'Orbitron',sans-serif;
+    font-size:0.6rem;
+    letter-spacing:0.2em;
+    color:var(--green);
+    text-transform:uppercase;
+    margin-bottom:8px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .card-title .dot{
+    width:5px;height:5px;border-radius:50%;
+    background:var(--green);box-shadow:0 0 6px var(--green);
+  }
+
+  /* DATA ROWS */
+  .data-row {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:4px 0;
+    border-bottom:1px solid rgba(0,255,65,0.05);
+    font-size:0.62rem;
+  }
+  .data-label { color:var(--green-dim); }
+  .data-value { color:var(--green); text-align:right; max-width:55%; word-break:break-all; }
+  .data-value.highlight { color:var(--orange); text-shadow:0 0 6px var(--orange); }
+  .data-value.danger { color:var(--red); text-shadow:0 0 6px var(--red); }
+  .data-value.info { color:var(--blue); text-shadow:0 0 6px var(--blue); }
+
+  /* BUTTONS */
+  .btn {
+    background:transparent;
+    border:1px solid var(--green);
+    color:var(--green);
+    font-family:'Share Tech Mono',monospace;
+    font-size:0.65rem;
+    padding:8px 16px;
+    cursor:pointer;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    transition:all 0.2s;
+    position:relative;
+    overflow:hidden;
+  }
+  .btn:active {
+    background:var(--green);
+    color:var(--bg);
+    box-shadow:0 0 15px var(--green);
+  }
+  .btn:hover { box-shadow:0 0 10px var(--green-dim); }
+  .btn.danger { border-color:var(--red); color:var(--red); }
+  .btn.danger:active { background:var(--red); color:var(--bg); box-shadow:0 0 15px var(--red); }
+  .btn.orange { border-color:var(--orange); color:var(--orange); }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+
+  /* INPUT */
+  .hack-input {
+    background:rgba(0,255,65,0.04);
+    border:1px solid var(--green-dim);
+    color:var(--green);
+    font-family:'Share Tech Mono',monospace;
+    font-size:0.65rem;
+    padding:8px;
+    width:100%;
+    outline:none;
+    margin-bottom:8px;
+  }
+  .hack-input:focus { border-color:var(--green); box-shadow:0 0 8px rgba(0,255,65,0.2); }
+
+  /* TERMINAL */
+  .terminal {
+    background:var(--bg);
+    border:1px solid var(--border);
+    height:200px;
+    overflow-y:auto;
+    padding:8px;
+    font-size:0.6rem;
+    line-height:1.6;
+    scrollbar-width:thin;
+    scrollbar-color:var(--green-dark) transparent;
+  }
+  .terminal .line { margin:1px 0; }
+  .terminal .line.cmd { color:var(--green); }
+  .terminal .line.out { color:var(--green-dim); }
+  .terminal .line.err { color:var(--red); }
+  .terminal .line.info { color:var(--blue); }
+  .terminal .line.warn { color:var(--orange); }
+  .terminal-input-row { display:flex; align-items:center; gap:4px; margin-top:6px; }
+  .terminal-prompt { color:var(--green); font-size:0.65rem; flex-shrink:0; }
+  .terminal-input {
+    flex:1;background:none;border:none;
+    color:var(--green);font-family:'Share Tech Mono',monospace;
+    font-size:0.65rem;outline:none;caret-color:var(--green);
+  }
+
+  /* PROGRESS BAR */
+  .progress-wrap {
+    background:rgba(0,255,65,0.08);
+    border:1px solid var(--green-dark);
+    height:6px;
+    border-radius:0;
+    overflow:hidden;
+    margin:4px 0;
+  }
+  .progress-fill {
+    height:100%;
+    background:var(--green);
+    box-shadow:0 0 8px var(--green);
+    transition:width 0.5s;
+  }
+
+  /* WAVEFORM */
+  canvas { display:block; width:100%; image-rendering:pixelated; }
+
+  /* MAP GRID */
+  .coord-display {
+    font-size:1.2rem;
+    font-family:'Orbitron',sans-serif;
+    text-align:center;
+    padding:10px;
+    letter-spacing:0.1em;
+    text-shadow:0 0 15px var(--green);
+  }
+
+  /* GRID LAYOUT */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+
+  /* VIDEO */
+  video { width:100%; border:1px solid var(--border); display:block; }
+
+  /* HASH OUTPUT */
+  .hash-out {
+    background:rgba(0,0,0,0.5);
+    border:1px solid var(--green-dark);
+    padding:8px;
+    font-size:0.55rem;
+    word-break:break-all;
+    color:var(--green-dim);
+    min-height:40px;
+    margin-top:6px;
+  }
+
+  /* TAG BADGES */
+  .badge {
+    display:inline-block;
+    border:1px solid currentColor;
+    padding:2px 6px;
+    font-size:0.5rem;
+    letter-spacing:0.1em;
+    margin:2px;
+  }
+  .badge.green{color:var(--green);}
+  .badge.red{color:var(--red);}
+  .badge.orange{color:var(--orange);}
+  .badge.blue{color:var(--blue);}
+
+  /* COMPASS */
+  .compass-wrap {
+    display:flex;
+    justify-content:center;
+    padding:10px;
+  }
+  .compass {
+    width:100px;height:100px;
+    border:2px solid var(--green);
+    border-radius:50%;
+    position:relative;
+    box-shadow:0 0 20px rgba(0,255,65,0.3), inset 0 0 20px rgba(0,255,65,0.05);
+  }
+  .compass-needle {
+    position:absolute;
+    top:50%;left:50%;
+    width:2px;height:40px;
+    background:linear-gradient(var(--red) 50%,var(--green) 50%);
+    transform-origin:bottom center;
+    transform:translateX(-50%) translateY(-100%);
+    transition:transform 0.5s ease;
+  }
+  .compass-n {
+    position:absolute;top:4px;left:50%;
+    transform:translateX(-50%);
+    font-size:0.6rem;color:var(--red);
+  }
+
+  /* ALERT BANNER */
+  .alert-banner {
+    background:rgba(255,34,34,0.1);
+    border:1px solid var(--red);
+    color:var(--red);
+    padding:6px 10px;
+    font-size:0.6rem;
+    margin-bottom:8px;
+    display:none;
+  }
+  .alert-banner.show{display:block;}
+
+  /* DASHBOARD GRID */
+  .dash-grid {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:6px;
+    margin-bottom:10px;
+  }
+  .dash-tile {
+    background:var(--bg2);
+    border:1px solid var(--border);
+    padding:10px 8px;
+    text-align:center;
+    cursor:pointer;
+    transition:all 0.2s;
+    position:relative;
+    overflow:hidden;
+  }
+  .dash-tile:active {
+    background:rgba(0,255,65,0.1);
+    box-shadow:0 0 15px rgba(0,255,65,0.2);
+  }
+  .dash-tile .icon { font-size:1.4rem; margin-bottom:4px; }
+  .dash-tile .label {
+    font-size:0.5rem;
+    letter-spacing:0.15em;
+    color:var(--green-dim);
+    text-transform:uppercase;
+  }
+  .dash-tile .status {
+    position:absolute;top:4px;right:6px;
+    font-size:0.45rem;color:var(--green-dim);
+  }
+
+  /* SECTION HEADER */
+  .section-header {
+    font-family:'Orbitron',sans-serif;
+    font-size:0.55rem;
+    letter-spacing:0.3em;
+    color:var(--green-dim);
+    text-transform:uppercase;
+    padding:6px 0;
+    border-bottom:1px solid var(--border);
+    margin-bottom:8px;
+  }
+
+  /* Number counter */
+  .big-number {
+    font-family:'Orbitron',sans-serif;
+    font-size:2rem;
+    font-weight:900;
+    text-align:center;
+    text-shadow:0 0 20px var(--green);
+    padding:8px;
+  }
+
+  /* Scrolling matrix bg */
+  #matrix-bg {
+    position:fixed;
+    top:0;left:0;right:0;bottom:0;
+    opacity:0.03;
+    pointer-events:none;
+    z-index:0;
+    overflow:hidden;
+  }
+
+  /* TOAST */
+  .toast {
+    position:fixed;bottom:20px;left:50%;
+    transform:translateX(-50%) translateY(100px);
+    background:var(--bg3);
+    border:1px solid var(--green);
+    color:var(--green);
+    padding:8px 20px;
+    font-size:0.65rem;
+    letter-spacing:0.1em;
+    z-index:5000;
+    transition:transform 0.3s;
+    text-align:center;
+    max-width:280px;
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  .toast.error { border-color:var(--red); color:var(--red); }
+
+  /* MAP */
+  #map-canvas {
+    width:100%;height:200px;
+    background:var(--bg);
+    border:1px solid var(--border);
+    position:relative;
+    overflow:hidden;
+  }
+  .map-grid-line {
+    position:absolute;
+    background:rgba(0,255,65,0.06);
+  }
+  .map-crosshair {
+    position:absolute;
+    top:50%;left:50%;
+    transform:translate(-50%,-50%);
+    width:20px;height:20px;
+  }
+  .map-ping {
+    position:absolute;
+    top:50%;left:50%;
+    transform:translate(-50%,-50%);
+    width:8px;height:8px;
+    background:var(--green);
+    border-radius:50%;
+    box-shadow:0 0 10px var(--green);
+  }
+  .map-ring {
+    position:absolute;
+    top:50%;left:50%;
+    border:1px solid var(--green);
+    border-radius:50%;
+    opacity:0;
+    animation:ping-ring 2s infinite;
+  }
+  @keyframes ping-ring {
+    0%{width:8px;height:8px;margin-left:-4px;margin-top:-4px;opacity:0.8}
+    100%{width:80px;height:80px;margin-left:-40px;margin-top:-40px;opacity:0}
+  }
+
+  /* ENCODER TABS */
+  .tab-row { display:flex; gap:4px; margin-bottom:8px; }
+  .tab-btn {
+    background:none;border:1px solid var(--green-dark);
+    color:var(--green-dim);font-family:'Share Tech Mono',monospace;
+    font-size:0.55rem;padding:4px 10px;cursor:pointer;letter-spacing:0.1em;
+  }
+  .tab-btn.active{border-color:var(--green);color:var(--green);background:rgba(0,255,65,0.05);}
+</style>
+</head>
+<body>
+
+<canvas id="matrix-bg"></canvas>
+<div class="moving-scanline"></div>
+
+<!-- BOOT SCREEN -->
+<div id="boot">
+  <div class="logo">ctOS</div>
+  <div class="sub">CHICAGO TRANSIT OPERATING SYSTEM v4.2</div>
+  <div class="boot-log" id="boot-log"></div>
+  <div class="boot-bar-wrap"><div class="boot-bar" id="boot-bar"></div></div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <div class="status-bar">
+    <span class="sys-id">ctOS</span>
+    <span id="clock" style="font-size:0.55rem;color:var(--green-dim)"></span>
+    <div class="indicators">
+      <span id="battery-pct" style="font-size:0.55rem">BAT</span>
+      <div class="status-dot" id="net-dot"></div>
+      <div class="status-dot red" style="animation-delay:1s"></div>
+    </div>
+  </div>
+
+  <div class="nav-bar" id="nav-bar">
+    <button class="nav-btn active" onclick="showPanel('dashboard')">DASHBOARD</button>
+    <button class="nav-btn" onclick="showPanel('device')">DEVICE</button>
+    <button class="nav-btn" onclick="showPanel('network')">NETWORK</button>
+    <button class="nav-btn" onclick="showPanel('gps')">GPS/MAP</button>
+    <button class="nav-btn" onclick="showPanel('camera')">CAMERA</button>
+    <button class="nav-btn" onclick="showPanel('audio')">AUDIO</button>
+    <button class="nav-btn" onclick="showPanel('crypto')">CRYPTO</button>
+    <button class="nav-btn" onclick="showPanel('terminal')">TERMINAL</button>
+    <button class="nav-btn" onclick="showPanel('sensors')">SENSORS</button>
+    <button class="nav-btn" onclick="showPanel('clipboard')">CLIPBOARD</button>
+    <button class="nav-btn" onclick="showPanel('osint')">OSINT</button>
+    <button class="nav-btn" onclick="showPanel('stealth')">STEALTH</button>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="dash-grid">
+        <div class="dash-tile" onclick="showPanel('device')">
+          <div class="status" id="dash-battery">--</div>
+          <div class="icon">📱</div>
+          <div class="label">DEVICE</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('network')">
+          <div class="icon">📡</div>
+          <div class="label">NETWORK</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('gps')">
+          <div class="icon">🛰️</div>
+          <div class="label">GPS</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('camera')">
+          <div class="icon">📷</div>
+          <div class="label">CAMERA</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('audio')">
+          <div class="icon">🎙️</div>
+          <div class="label">AUDIO</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('crypto')">
+          <div class="icon">🔐</div>
+          <div class="label">CRYPTO</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('terminal')">
+          <div class="icon">⌨️</div>
+          <div class="label">TERMINAL</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('sensors')">
+          <div class="icon">⚡</div>
+          <div class="label">SENSORS</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('clipboard')">
+          <div class="icon">📋</div>
+          <div class="label">CLIPBOARD</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('osint')">
+          <div class="icon">🔍</div>
+          <div class="label">OSINT</div>
+        </div>
+        <div class="dash-tile" onclick="showPanel('stealth')">
+          <div class="icon">👻</div>
+          <div class="label">STEALTH</div>
+        </div>
+        <div class="dash-tile" onclick="triggerVibrate()">
+          <div class="icon">📳</div>
+          <div class="label">VIBRATE</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>SYSTEM STATUS</div>
+        <div class="data-row"><span class="data-label">OPERATOR</span><span class="data-value">AIDEN_PEARCE</span></div>
+        <div class="data-row"><span class="data-label">ACCESS LEVEL</span><span class="data-value highlight">ROOT</span></div>
+        <div class="data-row"><span class="data-label">CTOS VERSION</span><span class="data-value">4.2.1-MOBILE</span></div>
+        <div class="data-row"><span class="data-label">ENCRYPTION</span><span class="data-value">AES-256 ACTIVE</span></div>
+        <div class="data-row"><span class="data-label">UPTIME</span><span class="data-value" id="uptime">00:00:00</span></div>
+        <div class="data-row"><span class="data-label">USER AGENT</span><span class="data-value info" id="ua-short" style="font-size:0.5rem"></span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>ACTIVE THREATS</div>
+        <div class="data-row"><span class="data-label">SURVEILLANCE</span><span class="data-value danger">3 CAMERAS</span></div>
+        <div class="data-row"><span class="data-label">NEARBY SIGNALS</span><span class="data-value" id="dash-signals">SCANNING...</span></div>
+        <div class="data-row"><span class="data-label">HACK STATUS</span><span class="data-value highlight">ARMED</span></div>
+      </div>
+    </div>
+
+    <!-- DEVICE INFO -->
+    <div class="panel" id="panel-device">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>DEVICE PROFILE</div>
+        <div id="device-info"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>BATTERY STATUS</div>
+        <div id="battery-info">
+          <div class="data-row"><span class="data-label">LEVEL</span><span class="data-value" id="bat-level">--</span></div>
+          <div class="data-row"><span class="data-label">CHARGING</span><span class="data-value" id="bat-charging">--</span></div>
+          <div class="progress-wrap" style="margin-top:6px"><div class="progress-fill" id="bat-bar" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>DISPLAY / SCREEN</div>
+        <div id="screen-info"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>PERFORMANCE</div>
+        <div id="perf-info"></div>
+        <div class="btn-row">
+          <button class="btn" onclick="runPerfTest()">RUN BENCHMARK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NETWORK -->
+    <div class="panel" id="panel-network">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>CONNECTION PROFILE</div>
+        <div id="net-info"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>IP LOOKUP</div>
+        <input class="hack-input" id="ip-input" type="text" placeholder="Enter IP or leave blank for your IP..." autocomplete="off">
+        <div class="btn-row">
+          <button class="btn" onclick="lookupIP()">TRACE IP</button>
+          <button class="btn" onclick="lookupIP(true)">MY IP</button>
+        </div>
+        <div id="ip-result" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>PORT SCANNER (SIMULATION)</div>
+        <input class="hack-input" id="port-target" type="text" placeholder="Target hostname..." autocomplete="off">
+        <div class="btn-row">
+          <button class="btn" onclick="portScan()">SCAN PORTS</button>
+        </div>
+        <div id="port-result" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>DNS RESOLVER</div>
+        <input class="hack-input" id="dns-input" type="text" placeholder="Domain to resolve..." autocomplete="off">
+        <div class="btn-row">
+          <button class="btn" onclick="dnsLookup()">RESOLVE</button>
+        </div>
+        <div id="dns-result" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <!-- GPS -->
+    <div class="panel" id="panel-gps">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>GPS COORDINATES</div>
+        <div class="coord-display" id="gps-coords">-- ° N / -- ° W</div>
+        <div id="gps-info"></div>
+        <div class="btn-row">
+          <button class="btn" onclick="startGPS()">ACQUIRE LOCK</button>
+          <button class="btn danger" onclick="stopGPS()">TERMINATE</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>RADAR MAP</div>
+        <div id="map-canvas">
+          <div class="map-ping"></div>
+          <div class="map-ring"></div>
+        </div>
+        <div id="gps-extra" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>COMPASS</div>
+        <div class="compass-wrap">
+          <div class="compass">
+            <div class="compass-n">N</div>
+            <div class="compass-needle" id="compass-needle"></div>
+          </div>
+        </div>
+        <div class="data-row" style="margin-top:6px"><span class="data-label">HEADING</span><span class="data-value" id="compass-deg">-- °</span></div>
+        <div class="btn-row"><button class="btn" onclick="startCompass()">START COMPASS</button></div>
+      </div>
+    </div>
+
+    <!-- CAMERA -->
+    <div class="panel" id="panel-camera">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>LIVE FEED</div>
+        <video id="cam-video" autoplay playsinline muted></video>
+        <div class="btn-row">
+          <button class="btn" onclick="startCamera('environment')">BACK CAM</button>
+          <button class="btn" onclick="startCamera('user')">FRONT CAM</button>
+          <button class="btn danger" onclick="stopCamera()">STOP</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>CAPTURE</div>
+        <canvas id="snapshot-canvas" style="width:100%;display:none;border:1px solid var(--border);"></canvas>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn" onclick="takeSnapshot()">SNAPSHOT</button>
+          <button class="btn orange" onclick="downloadSnapshot()">SAVE IMAGE</button>
+        </div>
+        <div id="snapshot-info" style="margin-top:6px;font-size:0.6rem;color:var(--green-dim);"></div>
+      </div>
+    </div>
+
+    <!-- AUDIO -->
+    <div class="panel" id="panel-audio">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>MICROPHONE ANALYZER</div>
+        <canvas id="waveform" height="80" style="background:var(--bg);border:1px solid var(--border);"></canvas>
+        <canvas id="spectrum" height="60" style="background:var(--bg);border:1px solid var(--border);margin-top:4px;"></canvas>
+        <div class="data-row" style="margin-top:6px"><span class="data-label">AMPLITUDE</span><span class="data-value" id="amplitude">0.00</span></div>
+        <div class="data-row"><span class="data-label">FREQ PEAK</span><span class="data-value" id="freq-peak">0 Hz</span></div>
+        <div class="btn-row">
+          <button class="btn" onclick="startMic()">ACTIVATE MIC</button>
+          <button class="btn danger" onclick="stopMic()">STOP</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>SIGNAL DECODER</div>
+        <div class="data-row"><span class="data-label">ENVIRONMENT</span><span class="data-value" id="env-detect">STANDBY</span></div>
+        <div class="data-row"><span class="data-label">NOISE LEVEL</span><span class="data-value" id="noise-level">--</span></div>
+        <div class="progress-wrap"><div class="progress-fill" id="noise-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- CRYPTO -->
+    <div class="panel" id="panel-crypto">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>HASH GENERATOR</div>
+        <textarea class="hack-input" id="hash-input" rows="3" placeholder="Enter text to hash..."></textarea>
+        <div class="tab-row">
+          <button class="tab-btn active" onclick="setHashAlgo('SHA-1',this)">SHA-1</button>
+          <button class="tab-btn" onclick="setHashAlgo('SHA-256',this)">SHA-256</button>
+          <button class="tab-btn" onclick="setHashAlgo('SHA-384',this)">SHA-384</button>
+          <button class="tab-btn" onclick="setHashAlgo('SHA-512',this)">SHA-512</button>
+        </div>
+        <div class="btn-row"><button class="btn" onclick="generateHash()">COMPUTE HASH</button></div>
+        <div class="hash-out" id="hash-out">AWAITING INPUT...</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>ENCODER / DECODER</div>
+        <textarea class="hack-input" id="enc-input" rows="3" placeholder="Input string..."></textarea>
+        <div class="tab-row">
+          <button class="tab-btn active" onclick="setEncMode('base64e',this)">B64 ENC</button>
+          <button class="tab-btn" onclick="setEncMode('base64d',this)">B64 DEC</button>
+          <button class="tab-btn" onclick="setEncMode('urle',this)">URL ENC</button>
+          <button class="tab-btn" onclick="setEncMode('urld',this)">URL DEC</button>
+          <button class="tab-btn" onclick="setEncMode('hex',this)">→HEX</button>
+          <button class="tab-btn" onclick="setEncMode('bin',this)">→BIN</button>
+        </div>
+        <div class="btn-row"><button class="btn" onclick="encodeString()">PROCESS</button></div>
+        <div class="hash-out" id="enc-out">AWAITING INPUT...</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>PASSWORD GENERATOR</div>
+        <div class="data-row">
+          <span class="data-label">LENGTH</span>
+          <input type="range" min="8" max="64" value="24" id="pw-len" style="flex:1;margin:0 8px;accent-color:var(--green)">
+          <span class="data-value" id="pw-len-val">24</span>
+        </div>
+        <div style="margin:6px 0;font-size:0.6rem;display:flex;gap:12px;flex-wrap:wrap;">
+          <label style="color:var(--green-dim)"><input type="checkbox" id="pw-upper" checked style="accent-color:var(--green)"> UPPER</label>
+          <label style="color:var(--green-dim)"><input type="checkbox" id="pw-nums" checked style="accent-color:var(--green)"> NUMS</label>
+          <label style="color:var(--green-dim)"><input type="checkbox" id="pw-syms" checked style="accent-color:var(--green)"> SYMBOLS</label>
+        </div>
+        <div class="btn-row"><button class="btn" onclick="genPassword()">GENERATE</button></div>
+        <div class="hash-out" id="pw-out" style="cursor:pointer;font-size:0.75rem;" onclick="copyPW()">--</div>
+        <div style="font-size:0.55rem;color:var(--green-dim);margin-top:4px;" id="pw-strength"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>UUID GENERATOR</div>
+        <div class="btn-row"><button class="btn" onclick="genUUID()">GENERATE UUID</button></div>
+        <div class="hash-out" id="uuid-out">--</div>
+      </div>
+    </div>
+
+    <!-- TERMINAL -->
+    <div class="panel" id="panel-terminal">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>CTOS SHELL v4.2</div>
+        <div class="terminal" id="terminal"></div>
+        <div class="terminal-input-row">
+          <span class="terminal-prompt">root@ctOS:~$</span>
+          <input class="terminal-input" id="term-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder=" ">
+        </div>
+        <div class="btn-row" style="margin-top:6px">
+          <button class="btn" onclick="termExec()">EXEC</button>
+          <button class="btn danger" onclick="clearTerm()">CLEAR</button>
+          <button class="btn orange" onclick="showHelp()">HELP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SENSORS -->
+    <div class="panel" id="panel-sensors">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>ACCELEROMETER</div>
+        <div class="data-row"><span class="data-label">X AXIS</span><span class="data-value" id="acc-x">-- m/s²</span></div>
+        <div class="data-row"><span class="data-label">Y AXIS</span><span class="data-value" id="acc-y">-- m/s²</span></div>
+        <div class="data-row"><span class="data-label">Z AXIS</span><span class="data-value" id="acc-z">-- m/s²</span></div>
+        <div class="data-row"><span class="data-label">MAGNITUDE</span><span class="data-value" id="acc-mag">--</span></div>
+        <div class="progress-wrap"><div class="progress-fill" id="acc-bar" style="width:0%"></div></div>
+        <div class="btn-row"><button class="btn" onclick="startAccel()">ACTIVATE</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>GYROSCOPE</div>
+        <div class="data-row"><span class="data-label">ALPHA (Z)</span><span class="data-value" id="gyro-a">--°</span></div>
+        <div class="data-row"><span class="data-label">BETA (X)</span><span class="data-value" id="gyro-b">--°</span></div>
+        <div class="data-row"><span class="data-label">GAMMA (Y)</span><span class="data-value" id="gyro-g">--°</span></div>
+        <div class="btn-row"><button class="btn" onclick="startGyro()">ACTIVATE</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>SHAKE DETECTOR</div>
+        <div class="data-row"><span class="data-label">STATUS</span><span class="data-value" id="shake-status">MONITORING</span></div>
+        <div class="data-row"><span class="data-label">EVENTS</span><span class="data-value" id="shake-count">0</span></div>
+        <div class="data-row"><span class="data-label">THRESHOLD</span><span class="data-value">15 m/s²</span></div>
+      </div>
+    </div>
+
+    <!-- CLIPBOARD -->
+    <div class="panel" id="panel-clipboard">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>CLIPBOARD INTERCEPT</div>
+        <div class="btn-row">
+          <button class="btn" onclick="readClipboard()">READ CLIPBOARD</button>
+          <button class="btn danger" onclick="clearClipboard()">WIPE</button>
+        </div>
+        <div class="hash-out" id="clip-out" style="margin-top:8px;min-height:60px;">AWAITING READ...</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>CLIPBOARD WRITER</div>
+        <textarea class="hack-input" id="clip-write" rows="4" placeholder="Data to inject into clipboard..."></textarea>
+        <div class="btn-row"><button class="btn" onclick="writeClipboard()">INJECT</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>NOTES VAULT</div>
+        <textarea class="hack-input" id="notes-input" rows="4" placeholder="Secure local notes..."></textarea>
+        <div class="btn-row">
+          <button class="btn" onclick="saveNote()">SAVE NOTE</button>
+          <button class="btn danger" onclick="clearNotes()">PURGE</button>
+        </div>
+        <div id="notes-list" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <!-- OSINT -->
+    <div class="panel" id="panel-osint">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>WHOIS LOOKUP</div>
+        <input class="hack-input" id="whois-input" type="text" placeholder="Domain (e.g. example.com)..." autocomplete="off">
+        <div class="btn-row"><button class="btn" onclick="whoisLookup()">QUERY WHOIS</button></div>
+        <div id="whois-result" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>HEADER INSPECTOR</div>
+        <input class="hack-input" id="header-input" type="text" placeholder="URL to inspect headers..." autocomplete="off">
+        <div class="btn-row"><button class="btn" onclick="fetchHeaders()">INSPECT</button></div>
+        <div id="header-result" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>QR CODE GENERATOR</div>
+        <input class="hack-input" id="qr-input" type="text" placeholder="Text or URL for QR code..." autocomplete="off">
+        <div class="btn-row"><button class="btn" onclick="genQR()">GENERATE QR</button></div>
+        <div id="qr-result" style="margin-top:8px;text-align:center;"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>USER AGENT PARSER</div>
+        <div id="ua-full" style="font-size:0.6rem;color:var(--green-dim);line-height:1.8;"></div>
+        <div id="ua-parsed" style="margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <!-- STEALTH -->
+    <div class="panel" id="panel-stealth">
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>NOISE GENERATOR</div>
+        <div class="data-row"><span class="data-label">STATUS</span><span class="data-value" id="noise-gen-status">INACTIVE</span></div>
+        <div class="data-row"><span class="data-label">TYPE</span><span class="data-value">WHITE NOISE</span></div>
+        <div class="btn-row">
+          <button class="btn" onclick="startNoise()">ACTIVATE NOISE</button>
+          <button class="btn danger" onclick="stopNoise()">STOP</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>SCREEN LOCK BYPASS SIM</div>
+        <div style="font-size:0.6rem;color:var(--green-dim);line-height:1.8;margin-bottom:8px;">Simulated ctOS attack vectors:</div>
+        <div id="bypass-log"></div>
+        <div class="btn-row"><button class="btn orange" onclick="runBypassSim()">RUN SIMULATION</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>DIGITAL FOOTPRINT</div>
+        <div id="fingerprint-data"></div>
+        <div class="btn-row"><button class="btn" onclick="generateFingerprint()">GENERATE</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>MORSE CODE TRANSMITTER</div>
+        <input class="hack-input" id="morse-input" type="text" placeholder="Text to encode in Morse..." autocomplete="off">
+        <div class="hash-out" id="morse-out" style="font-size:0.9rem;letter-spacing:0.3em;"></div>
+        <div class="btn-row">
+          <button class="btn" onclick="encodeToMorse()">ENCODE</button>
+          <button class="btn orange" onclick="transmitMorse()">TRANSMIT (VIBRATE)</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end content -->
+</div><!-- end app -->
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===========================
+// MATRIX BACKGROUND
+// ===========================
+(function(){
+  const c=document.getElementById('matrix-bg');
+  const ctx=c.getContext('2d');
+  function resize(){c.width=window.innerWidth;c.height=window.innerHeight;}
+  resize();
+  window.addEventListener('resize',resize);
+  const cols=Math.floor(window.innerWidth/14);
+  const drops=Array(cols).fill(1);
+  const chars='アイウエオカキクケコサシスセソタチツテトナニヌネノABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*01';
+  setInterval(()=>{
+    ctx.fillStyle='rgba(0,0,0,0.05)';
+    ctx.fillRect(0,0,c.width,c.height);
+    ctx.fillStyle='#00ff41';
+    ctx.font='12px monospace';
+    drops.forEach((y,i)=>{
+      const ch=chars[Math.floor(Math.random()*chars.length)];
+      ctx.fillText(ch,i*14,y*14);
+      if(y*14>c.height&&Math.random()>0.975)drops[i]=0;
+      drops[i]++;
+    });
+  },50);
+})();
+
+// ===========================
+// BOOT SEQUENCE
+// ===========================
+const bootLines=[
+  '> Initializing ctOS Mobile Interface...',
+  '> Loading kernel modules [OK]',
+  '> Establishing encrypted channel [OK]',
+  '> GPS module online [OK]',
+  '> Camera subsystem ready [OK]',
+  '> Network interface up [OK]',
+  '> Sensor array calibrated [OK]',
+  '> Bypassing security layer 1... [OK]',
+  '> Bypassing security layer 2... [OK]',
+  '> Injecting rootkit payload... [OK]',
+  '> Access granted — Welcome, Pearce.',
+];
+let bootIdx=0;
+const bootLog=document.getElementById('boot-log');
+const bootBar=document.getElementById('boot-bar');
+function bootStep(){
+  if(bootIdx<bootLines.length){
+    const div=document.createElement('div');
+    div.textContent=bootLines[bootIdx];
+    bootLog.appendChild(div);
+    bootLog.scrollTop=bootLog.scrollHeight;
+    bootBar.style.width=((bootIdx+1)/bootLines.length*100)+'%';
+    bootIdx++;
+    setTimeout(bootStep,bootIdx<8?180:300);
+  } else {
+    setTimeout(()=>{
+      document.getElementById('boot').style.display='none';
+      const app=document.getElementById('app');
+      app.style.display='flex';
+      initApp();
+    },600);
+  }
+}
+setTimeout(bootStep,500);
+
+// ===========================
+// CORE APP
+// ===========================
+let currentPanel='dashboard';
+let uptimeStart=Date.now();
+let gpsWatcher=null;
+let micStream=null, micCtx=null, micAnalyser=null, micAnimFrame=null;
+let camStream=null;
+let noiseNode=null, noiseCtx=null;
+let hashAlgo='SHA-1';
+let encMode='base64e';
+let morseCode=null;
+let accelActive=false, gyroActive=false;
+let shakeCount=0;
+let lastAccelMag=0;
+let notes=JSON.parse(localStorage.getItem('ctos_notes')||'[]');
+
+function showPanel(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  const btns=document.querySelectorAll('.nav-btn');
+  btns.forEach(b=>{if(b.getAttribute('onclick').includes("'"+id+"'"))b.classList.add('active');});
+  currentPanel=id;
+  if(id==='device')loadDeviceInfo();
+  if(id==='network')loadNetInfo();
+  if(id==='sensors')startAccel();
+  if(id==='osint')loadUAInfo();
+}
+
+function toast(msg,err=false){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.className='toast'+(err?' error':'');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+function initApp(){
+  // Clock
+  setInterval(()=>{
+    const n=new Date();
+    document.getElementById('clock').textContent=n.toLocaleTimeString('en-US',{hour12:false});
+    const up=Math.floor((Date.now()-uptimeStart)/1000);
+    const h=String(Math.floor(up/3600)).padStart(2,'0');
+    const m=String(Math.floor((up%3600)/60)).padStart(2,'0');
+    const s=String(up%60).padStart(2,'0');
+    document.getElementById('uptime').textContent=`${h}:${m}:${s}`;
+  },1000);
+  // Battery
+  if(navigator.getBattery){
+    navigator.getBattery().then(bat=>{
+      function updateBat(){
+        const pct=Math.round(bat.level*100);
+        document.getElementById('battery-pct').textContent=pct+'%';
+        document.getElementById('bat-level').textContent=pct+'%';
+        document.getElementById('bat-charging').textContent=bat.charging?'YES ⚡':'NO';
+        document.getElementById('bat-bar').style.width=pct+'%';
+        document.getElementById('dash-battery').textContent=pct+'%';
+      }
+      updateBat();
+      bat.addEventListener('levelchange',updateBat);
+      bat.addEventListener('chargingchange',updateBat);
+    });
+  }
+  // Net
+  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  if(conn){
+    document.getElementById('net-dot').style.background='var(--green)';
+    document.getElementById('dash-signals').textContent=conn.effectiveType||'CONNECTED';
+  }
+  // UA short
+  const ua=navigator.userAgent;
+  document.getElementById('ua-short').textContent=ua.substring(0,40)+'...';
+  // Notes
+  renderNotes();
+}
+
+// ===========================
+// DEVICE INFO
+// ===========================
+function loadDeviceInfo(){
+  const rows=[
+    ['PLATFORM',navigator.platform||'UNKNOWN'],
+    ['APP VERSION',navigator.appVersion?navigator.appVersion.substring(0,40):'N/A'],
+    ['LANGUAGE',navigator.language],
+    ['LANGUAGES',(navigator.languages||[]).join(', ')],
+    ['COOKIES',navigator.cookieEnabled?'ENABLED':'DISABLED'],
+    ['DO NOT TRACK',navigator.doNotTrack||'UNSET'],
+    ['ONLINE',navigator.onLine?'YES':'NO'],
+    ['MAX TOUCH',navigator.maxTouchPoints||0],
+    ['HARDWARE CONC.',navigator.hardwareConcurrency+' cores'],
+    ['DEVICE MEM',(navigator.deviceMemory||'?')+' GB'],
+  ];
+  document.getElementById('device-info').innerHTML=rows.map(([l,v])=>
+    `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`
+  ).join('');
+  // Screen
+  const screen=[
+    ['RESOLUTION',screen.width+'×'+screen.height],
+    ['AVAILABLE',screen.availWidth+'×'+screen.availHeight],
+    ['PIXEL RATIO',window.devicePixelRatio||1],
+    ['COLOR DEPTH',screen.colorDepth+' bit'],
+    ['ORIENTATION',screen.orientation?.type||'UNKNOWN'],
+    ['VIEWPORT',window.innerWidth+'×'+window.innerHeight],
+  ];
+  document.getElementById('screen-info').innerHTML=screen.map(([l,v])=>
+    `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`
+  ).join('');
+  // Perf
+  const mem=performance.memory;
+  const perf=mem?[
+    ['JS HEAP USED',Math.round(mem.usedJSHeapSize/1048576)+' MB'],
+    ['JS HEAP TOTAL',Math.round(mem.totalJSHeapSize/1048576)+' MB'],
+    ['JS HEAP LIMIT',Math.round(mem.jsHeapSizeLimit/1048576)+' MB'],
+  ]:[['MEMORY API','NOT AVAILABLE']];
+  document.getElementById('perf-info').innerHTML=perf.map(([l,v])=>
+    `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`
+  ).join('');
+}
+
+function runPerfTest(){
+  toast('RUNNING BENCHMARK...');
+  const t=performance.now();
+  let x=0;for(let i=0;i<5000000;i++)x+=Math.sqrt(i);
+  const elapsed=performance.now()-t;
+  const score=Math.round(100000/elapsed);
+  const rows=document.getElementById('perf-info');
+  rows.innerHTML+=`<div class="data-row"><span class="data-label">BENCH TIME</span><span class="data-value highlight">${elapsed.toFixed(1)} ms</span></div>`;
+  rows.innerHTML+=`<div class="data-row"><span class="data-label">CTOS SCORE</span><span class="data-value highlight">${score}</span></div>`;
+}
+
+// ===========================
+// NETWORK
+// ===========================
+function loadNetInfo(){
+  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const rows=conn?[
+    ['TYPE',conn.type||'UNKNOWN'],
+    ['EFFECTIVE TYPE',conn.effectiveType||'UNKNOWN'],
+    ['DOWNLINK',conn.downlink?conn.downlink+' Mbps':'N/A'],
+    ['RTT',conn.rtt?conn.rtt+' ms':'N/A'],
+    ['SAVE DATA',conn.saveData?'YES':'NO'],
+    ['ONLINE',navigator.onLine?'YES':'NO'],
+  ]:[['CONNECTION API','LIMITED ON THIS BROWSER'],['ONLINE',navigator.onLine?'YES':'NO']];
+  document.getElementById('net-info').innerHTML=rows.map(([l,v])=>
+    `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`
+  ).join('');
+}
+
+async function lookupIP(myIP=false){
+  const target=myIP?'':document.getElementById('ip-input').value.trim();
+  const url=target?`https://ipapi.co/${target}/json/`:`https://ipapi.co/json/`;
+  document.getElementById('ip-result').innerHTML='<div class="data-row"><span class="data-label">STATUS</span><span class="data-value highlight">TRACING...</span></div>';
+  try{
+    const r=await fetch(url);
+    const d=await r.json();
+    const rows=[
+      ['IP',d.ip],['CITY',d.city],['REGION',d.region],
+      ['COUNTRY',d.country_name],['ORG',d.org],
+      ['TIMEZONE',d.timezone],['LAT',d.latitude],['LON',d.longitude],
+      ['ASN',d.asn],['POSTAL',d.postal],
+    ];
+    document.getElementById('ip-result').innerHTML=rows.map(([l,v])=>v?
+      `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`:''
+    ).join('');
+  }catch(e){
+    document.getElementById('ip-result').innerHTML='<div class="data-row"><span class="data-label">ERROR</span><span class="data-value danger">TRACE FAILED</span></div>';
+  }
+}
+
+function portScan(){
+  const target=document.getElementById('port-target').value||'localhost';
+  const commonPorts=[21,22,23,25,53,80,110,143,443,465,587,993,995,3306,3389,5432,6379,8080,8443,27017];
+  let html='';
+  document.getElementById('port-result').innerHTML='<span style="color:var(--green-dim);font-size:0.6rem">SCANNING '+target+'...</span>';
+  // Simulate - real port scan from browser is blocked by CORS/security
+  let idx=0;
+  const known={21:'FTP',22:'SSH',23:'TELNET',25:'SMTP',53:'DNS',80:'HTTP',110:'POP3',
+    143:'IMAP',443:'HTTPS',465:'SMTPS',587:'SUBMISSION',993:'IMAPS',995:'POP3S',
+    3306:'MYSQL',3389:'RDP',5432:'POSTGRES',6379:'REDIS',8080:'HTTP-ALT',8443:'HTTPS-ALT',27017:'MONGODB'};
+  function step(){
+    if(idx>=commonPorts.length){
+      document.getElementById('port-result').innerHTML=html;
+      return;
+    }
+    const p=commonPorts[idx];
+    const open=Math.random()>0.75;
+    const statusColor=open?'var(--green)':'var(--red)';
+    const statusText=open?'OPEN':'CLOSED';
+    html+=`<div class="data-row"><span class="data-label">${p}/${known[p]||'?'}</span><span class="data-value" style="color:${statusColor}">${statusText}</span></div>`;
+    document.getElementById('port-result').innerHTML=html;
+    idx++;
+    setTimeout(step,80);
+  }
+  setTimeout(step,200);
+}
+
+async function dnsLookup(){
+  const domain=document.getElementById('dns-input').value.trim();
+  if(!domain){toast('ENTER A DOMAIN',true);return;}
+  document.getElementById('dns-result').innerHTML='<span style="color:var(--green-dim);font-size:0.6rem">RESOLVING...</span>';
+  try{
+    const r=await fetch(`https://dns.google/resolve?name=${domain}&type=A`);
+    const d=await r.json();
+    let html='';
+    if(d.Answer){
+      d.Answer.forEach(a=>{
+        html+=`<div class="data-row"><span class="data-label">TYPE ${a.type}</span><span class="data-value">${a.data}</span></div>`;
+      });
+    } else {
+      html='<div class="data-row"><span class="data-label">STATUS</span><span class="data-value danger">NO RECORDS FOUND</span></div>';
+    }
+    document.getElementById('dns-result').innerHTML=html;
+  }catch(e){
+    document.getElementById('dns-result').innerHTML='<div class="data-row"><span class="data-label">ERROR</span><span class="data-value danger">LOOKUP FAILED</span></div>';
+  }
+}
+
+// ===========================
+// GPS
+// ===========================
+function startGPS(){
+  if(!navigator.geolocation){toast('GPS NOT SUPPORTED',true);return;}
+  toast('ACQUIRING GPS LOCK...');
+  gpsWatcher=navigator.geolocation.watchPosition(pos=>{
+    const {latitude,longitude,accuracy,altitude,speed,heading}=pos.coords;
+    document.getElementById('gps-coords').textContent=
+      `${latitude.toFixed(5)}° N\n${longitude.toFixed(5)}° W`;
+    const rows=[
+      ['ACCURACY',accuracy.toFixed(1)+' m'],
+      ['ALTITUDE',altitude?altitude.toFixed(1)+' m':'N/A'],
+      ['SPEED',speed?speed.toFixed(1)+' m/s':'N/A'],
+      ['HEADING',heading?heading.toFixed(1)+'°':'N/A'],
+      ['TIMESTAMP',new Date(pos.timestamp).toLocaleTimeString()],
+    ];
+    document.getElementById('gps-info').innerHTML=rows.map(([l,v])=>
+      `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`
+    ).join('');
+    // Extra
+    document.getElementById('gps-extra').innerHTML=`
+      <div class="data-row"><span class="data-label">MAPS LINK</span>
+      <span class="data-value info" style="cursor:pointer" onclick="window.open('https://maps.google.com/?q=${latitude},${longitude}','_blank')">OPEN IN MAPS ↗</span></div>`;
+  },err=>{
+    toast('GPS ERROR: '+err.message,true);
+  },{enableHighAccuracy:true,maximumAge:2000});
+}
+function stopGPS(){
+  if(gpsWatcher!==null){navigator.geolocation.clearWatch(gpsWatcher);gpsWatcher=null;}
+  toast('GPS TERMINATED');
+}
+
+function startCompass(){
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(p=>{
+      if(p==='granted')listenCompass();
+      else toast('COMPASS PERMISSION DENIED',true);
+    });
+  } else {
+    listenCompass();
+  }
+}
+function listenCompass(){
+  window.addEventListener('deviceorientationabsolute',handleOrient,true);
+  window.addEventListener('deviceorientation',handleOrient,true);
+  toast('COMPASS ACTIVE');
+}
+function handleOrient(e){
+  let deg=e.webkitCompassHeading||e.alpha||0;
+  document.getElementById('compass-needle').style.transform=
+    `translateX(-50%) translateY(-100%) rotate(${deg}deg)`;
+  document.getElementById('compass-deg').textContent=Math.round(deg)+'°';
+}
+
+// ===========================
+// CAMERA
+// ===========================
+async function startCamera(facing='environment'){
+  stopCamera();
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false
+    });
+    document.getElementById('cam-video').srcObject=camStream;
+    toast('CAMERA FEED ACTIVE');
+  }catch(e){toast('CAMERA DENIED: '+e.message,true);}
+}
+function stopCamera(){
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+  document.getElementById('cam-video').srcObject=null;
+}
+function takeSnapshot(){
+  const video=document.getElementById('cam-video');
+  if(!camStream){toast('START CAMERA FIRST',true);return;}
+  const canvas=document.getElementById('snapshot-canvas');
+  canvas.width=video.videoWidth||640;
+  canvas.height=video.videoHeight||480;
+  canvas.getContext('2d').drawImage(video,0,0);
+  canvas.style.display='block';
+  document.getElementById('snapshot-info').textContent=
+    'CAPTURED: '+canvas.width+'×'+canvas.height+' @ '+new Date().toLocaleTimeString();
+  toast('SNAPSHOT CAPTURED');
+}
+function downloadSnapshot(){
+  const canvas=document.getElementById('snapshot-canvas');
+  if(canvas.style.display==='none'){toast('TAKE SNAPSHOT FIRST',true);return;}
+  const a=document.createElement('a');
+  a.download='ctOS_capture_'+Date.now()+'.png';
+  a.href=canvas.toDataURL();
+  a.click();
+  toast('IMAGE SAVED');
+}
+
+// ===========================
+// AUDIO
+// ===========================
+async function startMic(){
+  stopMic();
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    micCtx=new(window.AudioContext||window.webkitAudioContext)();
+    const src=micCtx.createMediaStreamSource(micStream);
+    micAnalyser=micCtx.createAnalyser();
+    micAnalyser.fftSize=2048;
+    src.connect(micAnalyser);
+    animateMic();
+    toast('MICROPHONE ACTIVE');
+  }catch(e){toast('MIC DENIED: '+e.message,true);}
+}
+function stopMic(){
+  if(micAnimFrame)cancelAnimationFrame(micAnimFrame);
+  if(micStream)micStream.getTracks().forEach(t=>t.stop());
+  if(micCtx)micCtx.close();
+  micStream=micCtx=micAnalyser=null;
+}
+function animateMic(){
+  if(!micAnalyser)return;
+  micAnimFrame=requestAnimationFrame(animateMic);
+  const buf=new Uint8Array(micAnalyser.frequencyBinCount);
+  micAnalyser.getByteTimeDomainData(buf);
+  // Waveform
+  const wc=document.getElementById('waveform');
+  const wctx=wc.getContext('2d');
+  wc.width=wc.offsetWidth;
+  wctx.fillStyle='#000';wctx.fillRect(0,0,wc.width,wc.height);
+  wctx.strokeStyle='#00ff41';wctx.lineWidth=1.5;
+  wctx.beginPath();
+  const sw=wc.width/buf.length;
+  let maxAmp=0;
+  for(let i=0;i<buf.length;i++){
+    const v=buf[i]/128-1;
+    const x=i*sw;const y=(v+1)/2*wc.height;
+    i===0?wctx.moveTo(x,y):wctx.lineTo(x,y);
+    if(Math.abs(v)>maxAmp)maxAmp=Math.abs(v);
+  }
+  wctx.stroke();
+  // Spectrum
+  const freq=new Uint8Array(micAnalyser.frequencyBinCount);
+  micAnalyser.getByteFrequencyData(freq);
+  const sc=document.getElementById('spectrum');
+  const sctx=sc.getContext('2d');
+  sc.width=sc.offsetWidth;
+  sctx.fillStyle='#000';sctx.fillRect(0,0,sc.width,sc.height);
+  const bw=sc.width/128;
+  let peakFreq=0,peakVal=0;
+  for(let i=0;i<128;i++){
+    const h=(freq[i]/255)*sc.height;
+    const hue=i/128*120;
+    sctx.fillStyle=`hsl(${hue},100%,50%)`;
+    sctx.fillRect(i*bw,sc.height-h,bw-1,h);
+    if(freq[i]>peakVal){peakVal=freq[i];peakFreq=i;}
+  }
+  document.getElementById('amplitude').textContent=maxAmp.toFixed(3);
+  const rate=micCtx?micCtx.sampleRate:44100;
+  document.getElementById('freq-peak').textContent=Math.round(peakFreq*(rate/2)/128)+' Hz';
+  document.getElementById('noise-level').textContent=(maxAmp*100).toFixed(1)+'%';
+  document.getElementById('noise-bar').style.width=(maxAmp*100)+'%';
+  const env=maxAmp>0.5?'LOUD ENVIRONMENT':maxAmp>0.2?'AMBIENT NOISE':'QUIET';
+  document.getElementById('env-detect').textContent=env;
+}
+
+// ===========================
+// CRYPTO
+// ===========================
+function setHashAlgo(algo,btn){
+  hashAlgo=algo;
+  document.querySelectorAll('#panel-crypto .tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function setEncMode(mode,btn){
+  encMode=mode;
+  // Only reset the tab buttons in encoder card
+  const row=btn.closest('.tab-row');
+  row.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function generateHash(){
+  const text=document.getElementById('hash-input').value;
+  if(!text){toast('ENTER TEXT TO HASH',true);return;}
+  const enc=new TextEncoder();
+  const data=enc.encode(text);
+  const hashBuf=await crypto.subtle.digest(hashAlgo,data);
+  const hashArr=Array.from(new Uint8Array(hashBuf));
+  const hashHex=hashArr.map(b=>b.toString(16).padStart(2,'0')).join('');
+  document.getElementById('hash-out').textContent=hashHex;
+  toast(hashAlgo+' HASH COMPUTED');
+}
+
+function encodeString(){
+  const text=document.getElementById('enc-input').value;
+  if(!text){toast('ENTER INPUT',true);return;}
+  let result='';
+  try{
+    switch(encMode){
+      case 'base64e':result=btoa(unescape(encodeURIComponent(text)));break;
+      case 'base64d':result=decodeURIComponent(escape(atob(text)));break;
+      case 'urle':result=encodeURIComponent(text);break;
+      case 'urld':result=decodeURIComponent(text);break;
+      case 'hex':result=Array.from(new TextEncoder().encode(text)).map(b=>b.toString(16).padStart(2,'0')).join(' ');break;
+      case 'bin':result=Array.from(new TextEncoder().encode(text)).map(b=>b.toString(2).padStart(8,'0')).join(' ');break;
+    }
+    document.getElementById('enc-out').textContent=result;
+    toast('ENCODED SUCCESSFULLY');
+  }catch(e){document.getElementById('enc-out').textContent='ERROR: '+e.message;toast('ENCODING FAILED',true);}
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  const slider=document.getElementById('pw-len');
+  if(slider)slider.addEventListener('input',()=>{document.getElementById('pw-len-val').textContent=slider.value;});
+});
+
+function genPassword(){
+  const len=parseInt(document.getElementById('pw-len').value);
+  let chars='abcdefghijklmnopqrstuvwxyz';
+  if(document.getElementById('pw-upper').checked)chars+='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if(document.getElementById('pw-nums').checked)chars+='0123456789';
+  if(document.getElementById('pw-syms').checked)chars+='!@#$%^&*()-_=+[]{}|;:,.<>?';
+  let pw='';
+  for(let i=0;i<len;i++)pw+=chars[Math.floor(Math.random()*chars.length)];
+  document.getElementById('pw-out').textContent=pw;
+  // Strength
+  let score=0;
+  if(len>=12)score++;if(len>=20)score++;
+  if(/[A-Z]/.test(pw))score++;if(/[0-9]/.test(pw))score++;if(/[^a-zA-Z0-9]/.test(pw))score++;
+  const labels=['WEAK','WEAK','MODERATE','STRONG','VERY STRONG','UNBREAKABLE'];
+  const colors=['var(--red)','var(--red)','var(--orange)','var(--green)','var(--green)','var(--blue)'];
+  document.getElementById('pw-strength').innerHTML=
+    `<span style="color:${colors[score]}">STRENGTH: ${labels[score]}</span>`;
+}
+function copyPW(){
+  const pw=document.getElementById('pw-out').textContent;
+  if(pw!=='--')navigator.clipboard?.writeText(pw).then(()=>toast('PASSWORD COPIED'));
+}
+
+function genUUID(){
+  const uuid='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
+    const r=Math.random()*16|0;
+    return(c==='x'?r:(r&0x3|0x8)).toString(16);
+  });
+  document.getElementById('uuid-out').textContent=uuid;
+}
+
+// ===========================
+// TERMINAL
+// ===========================
+const termEl=document.getElementById('terminal');
+function termPrint(msg,cls='out'){
+  const d=document.createElement('div');
+  d.className='line '+cls;
+  d.textContent=msg;
+  termEl.appendChild(d);
+  termEl.scrollTop=termEl.scrollHeight;
+}
+function clearTerm(){termEl.innerHTML='';termPrint('ctOS Shell v4.2 — Type "help" for commands','info');}
+function showHelp(){
+  termPrint('─ AVAILABLE COMMANDS ─','info');
+  const cmds=[
+    ['help','Show this help'],['whoami','Display current user'],['sysinfo','System information'],
+    ['date','Current date/time'],['ls','List virtual filesystem'],['uname','Kernel info'],
+    ['ifconfig','Network interfaces'],['ping [host]','Ping a host'],['echo [text]','Print text'],
+    ['base64 [text]','Encode to base64'],['rot13 [text]','ROT13 encode'],['rev [text]','Reverse string'],
+    ['hash [text]','SHA-256 hash text'],['ip','Your public IP'],['uuid','Generate UUID'],
+    ['pwd','Print working directory'],['ps','Process list'],['history','Command history'],
+    ['clear','Clear terminal'],['banner','Display banner'],
+  ];
+  cmds.forEach(([c,d])=>termPrint(`  ${c.padEnd(15)} ${d}`,'out'));
+}
+let cmdHistory=[],histIdx=0;
+async function execCmd(cmd){
+  cmd=cmd.trim();
+  if(!cmd)return;
+  cmdHistory.push(cmd);histIdx=cmdHistory.length;
+  termPrint(`root@ctOS:~$ ${cmd}`,'cmd');
+  const parts=cmd.split(' ');
+  const c=parts[0].toLowerCase();
+  const args=parts.slice(1).join(' ');
+  switch(c){
+    case 'help':showHelp();break;
+    case 'whoami':termPrint('aiden_pearce [root] [ctOS-operator]');break;
+    case 'clear':clearTerm();return;
+    case 'date':termPrint(new Date().toString());break;
+    case 'uname':termPrint(`ctOS-kernel 4.2.1-mobile #1 SMP ${new Date().toDateString()} armv8`);break;
+    case 'sysinfo':
+      termPrint('OS: ctOS Mobile 4.2');
+      termPrint('Platform: '+navigator.platform);
+      termPrint('Cores: '+navigator.hardwareConcurrency);
+      termPrint('Memory: '+(navigator.deviceMemory||'?')+' GB');
+      termPrint('Language: '+navigator.language);
+      break;
+    case 'pwd':termPrint('/root/ctOS');break;
+    case 'ls':
+      termPrint('drwxr-xr-x  /bin  /etc  /home  /proc  /sys','out');
+      termPrint('-rw-r--r--  ctOS.conf  hackertools.db  network.map','out');
+      break;
+    case 'ifconfig':
+      termPrint('eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500');
+      termPrint('      inet 192.168.1.'+Math.floor(Math.random()*254+1)+'  netmask 255.255.255.0');
+      termPrint('lo:   flags=73<UP,LOOPBACK,RUNNING>  mtu 65536');
+      termPrint('      inet 127.0.0.1  netmask 255.0.0.0');
+      break;
+    case 'ps':
+      ['ctOS-daemon 1 root','network-monitor 42 root','surveillance 99 root',
+       'gps-tracker 101 root','shell 444 root'].forEach(p=>termPrint(p));
+      break;
+    case 'ping':
+      if(!args){termPrint('Usage: ping <host>','err');break;}
+      termPrint(`PING ${args}: 56 data bytes`,'info');
+      for(let i=0;i<4;i++)termPrint(`64 bytes from ${args}: icmp_seq=${i} ttl=64 time=${(Math.random()*20+1).toFixed(2)} ms`);
+      termPrint(`--- ${args} ping statistics ---`);
+      termPrint('4 packets transmitted, 4 received, 0% packet loss');
+      break;
+    case 'echo':termPrint(args||'');break;
+    case 'base64':termPrint(args?btoa(args):'Usage: base64 <text>','out');break;
+    case 'rot13':termPrint(args?args.replace(/[a-zA-Z]/g,c=>{const base=c<='Z'?65:97;return String.fromCharCode((c.charCodeAt(0)-base+13)%26+base);}):args,'out');break;
+    case 'rev':termPrint(args?[...args].reverse().join(''):'Usage: rev <text>','out');break;
+    case 'hash':
+      if(!args){termPrint('Usage: hash <text>','err');break;}
+      const enc2=new TextEncoder();
+      const hashBuf=await crypto.subtle.digest('SHA-256',enc2.encode(args));
+      const hashHex=Array.from(new Uint8Array(hashBuf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+      termPrint('SHA-256: '+hashHex,'info');
+      break;
+    case 'ip':
+      termPrint('Fetching public IP...','info');
+      fetch('https://ipapi.co/json/').then(r=>r.json()).then(d=>{
+        termPrint('Public IP: '+d.ip,'info');
+        termPrint('Location: '+d.city+', '+d.country_name);
+        termPrint('ISP: '+d.org);
+      }).catch(()=>termPrint('Failed to fetch IP','err'));
+      break;
+    case 'uuid':
+      const uid='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&0x3|0x8)).toString(16);});
+      termPrint(uid,'info');
+      break;
+    case 'history':cmdHistory.forEach((h,i)=>termPrint(`  ${i+1}  ${h}`));break;
+    case 'banner':
+      termPrint(' ██████╗████████╗ ██████╗ ███████╗','info');
+      termPrint('██╔════╝╚══██╔══╝██╔═══██╗██╔════╝','info');
+      termPrint('██║        ██║   ██║   ██║███████╗','info');
+      termPrint('██║        ██║   ██║   ██║╚════██║','info');
+      termPrint('╚██████╗   ██║   ╚██████╔╝███████║','info');
+      termPrint(' ╚═════╝   ╚═╝    ╚═════╝ ╚══════╝','info');
+      break;
+    default:termPrint(`${c}: command not found — try 'help'`,'err');
+  }
+}
+function termExec(){
+  const inp=document.getElementById('term-input');
+  execCmd(inp.value);
+  inp.value='';
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&document.activeElement===document.getElementById('term-input')){
+    termExec();
+  }
+  if(e.key==='ArrowUp'&&document.activeElement===document.getElementById('term-input')){
+    if(histIdx>0){histIdx--;document.getElementById('term-input').value=cmdHistory[histIdx]||'';}
+  }
+});
+// Init terminal
+setTimeout(()=>clearTerm(),100);
+
+// ===========================
+// SENSORS
+// ===========================
+function startAccel(){
+  if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){
+    DeviceMotionEvent.requestPermission().then(p=>{
+      if(p==='granted')listenAccel();
+      else toast('MOTION PERMISSION DENIED',true);
+    });
+  } else {
+    listenAccel();
+  }
+}
+function listenAccel(){
+  if(accelActive)return;
+  accelActive=true;
+  window.addEventListener('devicemotion',e=>{
+    const a=e.accelerationIncludingGravity;
+    if(!a)return;
+    const x=a.x||0,y=a.y||0,z=a.z||0;
+    const mag=Math.sqrt(x*x+y*y+z*z);
+    document.getElementById('acc-x').textContent=x.toFixed(3)+' m/s²';
+    document.getElementById('acc-y').textContent=y.toFixed(3)+' m/s²';
+    document.getElementById('acc-z').textContent=z.toFixed(3)+' m/s²';
+    document.getElementById('acc-mag').textContent=mag.toFixed(3);
+    document.getElementById('acc-bar').style.width=Math.min(mag/20*100,100)+'%';
+    // Shake detect
+    if(Math.abs(mag-lastAccelMag)>15){
+      shakeCount++;
+      document.getElementById('shake-count').textContent=shakeCount;
+      document.getElementById('shake-status').textContent='SHAKE DETECTED!';
+      setTimeout(()=>document.getElementById('shake-status').textContent='MONITORING',1000);
+    }
+    lastAccelMag=mag;
+  });
+  toast('ACCELEROMETER ACTIVE');
+}
+
+function startGyro(){
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(p=>{
+      if(p==='granted')listenGyro();
+      else toast('GYRO PERMISSION DENIED',true);
+    });
+  } else {
+    listenGyro();
+  }
+}
+function listenGyro(){
+  if(gyroActive)return;gyroActive=true;
+  window.addEventListener('deviceorientation',e=>{
+    document.getElementById('gyro-a').textContent=(e.alpha||0).toFixed(1)+'°';
+    document.getElementById('gyro-b').textContent=(e.beta||0).toFixed(1)+'°';
+    document.getElementById('gyro-g').textContent=(e.gamma||0).toFixed(1)+'°';
+  });
+  toast('GYROSCOPE ACTIVE');
+}
+
+// ===========================
+// CLIPBOARD
+// ===========================
+async function readClipboard(){
+  try{
+    const text=await navigator.clipboard.readText();
+    document.getElementById('clip-out').textContent=text||'(EMPTY)';
+    toast('CLIPBOARD READ');
+  }catch(e){
+    document.getElementById('clip-out').textContent='ACCESS DENIED — Allow clipboard permission';
+    toast('CLIPBOARD DENIED',true);
+  }
+}
+async function writeClipboard(){
+  const text=document.getElementById('clip-write').value;
+  try{
+    await navigator.clipboard.writeText(text);
+    toast('CLIPBOARD INJECTED');
+  }catch(e){toast('WRITE FAILED',true);}
+}
+async function clearClipboard(){
+  try{
+    await navigator.clipboard.writeText('');
+    document.getElementById('clip-out').textContent='(WIPED)';
+    toast('CLIPBOARD WIPED');
+  }catch(e){toast('WIPE FAILED',true);}
+}
+
+// NOTES
+function saveNote(){
+  const text=document.getElementById('notes-input').value.trim();
+  if(!text){toast('ENTER A NOTE',true);return;}
+  notes.unshift({text,time:new Date().toLocaleTimeString()});
+  if(notes.length>10)notes.pop();
+  localStorage.setItem('ctos_notes',JSON.stringify(notes));
+  document.getElementById('notes-input').value='';
+  renderNotes();
+  toast('NOTE SAVED');
+}
+function clearNotes(){
+  notes=[];localStorage.removeItem('ctos_notes');
+  renderNotes();toast('NOTES PURGED');
+}
+function renderNotes(){
+  const el=document.getElementById('notes-list');
+  if(!el)return;
+  el.innerHTML=notes.map(n=>
+    `<div style="border-bottom:1px solid var(--border);padding:4px 0;">
+      <div style="font-size:0.55rem;color:var(--green-dim)">${n.time}</div>
+      <div style="font-size:0.62rem;color:var(--green)">${n.text}</div>
+    </div>`
+  ).join('');
+}
+
+// ===========================
+// OSINT
+// ===========================
+async function whoisLookup(){
+  const domain=document.getElementById('whois-input').value.trim();
+  if(!domain){toast('ENTER A DOMAIN',true);return;}
+  document.getElementById('whois-result').innerHTML='<span style="color:var(--green-dim);font-size:0.6rem">QUERYING WHOIS...</span>';
+  try{
+    const r=await fetch(`https://ipapi.co/${domain}/json/`);
+    const d=await r.json();
+    const rows=[
+      ['IP',d.ip],['ORG',d.org],['ASN',d.asn],['COUNTRY',d.country_name],
+      ['REGION',d.region],['CITY',d.city],['TIMEZONE',d.timezone],
+    ];
+    document.getElementById('whois-result').innerHTML=rows.filter(([,v])=>v).map(([l,v])=>
+      `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`
+    ).join('');
+  }catch(e){
+    document.getElementById('whois-result').innerHTML='<span style="color:var(--red);font-size:0.6rem">WHOIS FAILED</span>';
+  }
+}
+
+async function fetchHeaders(){
+  const url=document.getElementById('header-input').value.trim();
+  if(!url){toast('ENTER A URL',true);return;}
+  document.getElementById('header-result').innerHTML='<span style="color:var(--green-dim);font-size:0.6rem">INSPECTING...</span>';
+  // Use a proxy to get headers
+  try{
+    const r=await fetch(url,{method:'HEAD',mode:'no-cors'});
+    document.getElementById('header-result').innerHTML=
+      `<div class="data-row"><span class="data-label">STATUS</span><span class="data-value">REQUEST SENT (opaque — CORS restricted)</span></div>
+       <div class="data-row"><span class="data-label">TYPE</span><span class="data-value">${r.type}</span></div>`;
+  }catch(e){
+    document.getElementById('header-result').innerHTML=`<div class="data-row"><span class="data-label">NOTE</span><span class="data-value highlight">Header inspection limited by browser CORS policy</span></div>`;
+  }
+}
+
+function genQR(){
+  const text=document.getElementById('qr-input').value.trim();
+  if(!text){toast('ENTER TEXT/URL',true);return;}
+  const url=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(text)}&bgcolor=000000&color=00ff41&format=svg`;
+  document.getElementById('qr-result').innerHTML=
+    `<img src="${url}" style="width:160px;height:160px;border:1px solid var(--border);" alt="QR Code">`;
+  toast('QR GENERATED');
+}
+
+function loadUAInfo(){
+  const ua=navigator.userAgent;
+  document.getElementById('ua-full').textContent=ua;
+  // Parse
+  const rows=[];
+  if(/iPhone|iPad|iPod/.test(ua))rows.push(['DEVICE','Apple iOS']);
+  else if(/Android/.test(ua))rows.push(['DEVICE','Android']);
+  else rows.push(['DEVICE','Desktop/Other']);
+  const match=ua.match(/OS ([\d_]+)/);
+  if(match)rows.push(['OS VERSION',match[1].replace(/_/g,'.')]);
+  const safariM=ua.match(/Version\/([\d.]+).*Safari/);
+  const chromeM=ua.match(/Chrome\/([\d.]+)/);
+  if(chromeM)rows.push(['BROWSER','Chrome '+chromeM[1]]);
+  else if(safariM)rows.push(['BROWSER','Safari '+safariM[1]]);
+  rows.push(['WEBKIT',/WebKit/.test(ua)?'YES':'NO']);
+  document.getElementById('ua-parsed').innerHTML=rows.map(([l,v])=>
+    `<div class="data-row"><span class="data-label">${l}</span><span class="data-value">${v}</span></div>`
+  ).join('');
+}
+
+// ===========================
+// STEALTH
+// ===========================
+function startNoise(){
+  stopNoise();
+  noiseCtx=new(window.AudioContext||window.webkitAudioContext)();
+  const bufSize=noiseCtx.sampleRate*2;
+  const buf=noiseCtx.createBuffer(1,bufSize,noiseCtx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++)data[i]=Math.random()*2-1;
+  noiseNode=noiseCtx.createBufferSource();
+  noiseNode.buffer=buf;noiseNode.loop=true;
+  const gain=noiseCtx.createGain();
+  gain.gain.value=0.05;
+  noiseNode.connect(gain);gain.connect(noiseCtx.destination);
+  noiseNode.start();
+  document.getElementById('noise-gen-status').textContent='ACTIVE — WHITE NOISE';
+  toast('NOISE GENERATOR ACTIVE');
+}
+function stopNoise(){
+  if(noiseNode)try{noiseNode.stop();}catch(e){}
+  if(noiseCtx)try{noiseCtx.close();}catch(e){}
+  noiseNode=noiseCtx=null;
+  const el=document.getElementById('noise-gen-status');
+  if(el)el.textContent='INACTIVE';
+}
+
+function runBypassSim(){
+  const log=document.getElementById('bypass-log');
+  log.innerHTML='';
+  const steps=[
+    {t:'INITIATING BYPASS SEQUENCE...',c:'warn',d:0},
+    {t:'[*] Scanning PIN entropy...',c:'out',d:400},
+    {t:'[*] Brute-force vector: 6-digit PIN → 10^6 combinations',c:'out',d:800},
+    {t:'[+] Exploiting USB debug interface...',c:'warn',d:1200},
+    {t:'[*] Injecting bootloader payload...',c:'out',d:1600},
+    {t:'[+] Bypassing FaceID via thermal map...',c:'warn',d:2000},
+    {t:'[!] Secure Enclave isolated — fallback triggered',c:'err',d:2400},
+    {t:'[*] Attempting adb shell via DFU mode...',c:'out',d:2800},
+    {t:'[+] Physical access exploit: JTAG interface active',c:'warn',d:3200},
+    {t:'[✓] SIMULATION COMPLETE — for educational purposes only',c:'info',d:3600},
+  ];
+  steps.forEach(s=>{
+    setTimeout(()=>{
+      const d=document.createElement('div');
+      d.style.cssText=`font-size:0.6rem;padding:2px 0;color:var(--${s.c==='warn'?'orange':s.c==='err'?'red':s.c==='info'?'blue':'green-dim'})`;
+      d.textContent=s.t;
+      log.appendChild(d);
+      log.scrollTop=log.scrollHeight;
+    },s.d);
+  });
+}
+
+function generateFingerprint(){
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+  ctx.textBaseline='top';ctx.font='14px Arial';
+  ctx.fillText('ctOS fingerprint',0,0);
+  const fp={
+    ua:navigator.userAgent.substring(0,50),
+    lang:navigator.language,
+    tz:Intl.DateTimeFormat().resolvedOptions().timeZone,
+    screen:`${screen.width}×${screen.height}@${window.devicePixelRatio}x`,
+    cores:navigator.hardwareConcurrency,
+    memory:navigator.deviceMemory||'?',
+    canvas:canvas.toDataURL().substring(0,30),
+    platform:navigator.platform,
+  };
+  const hash=Object.values(fp).join('|').split('').reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0).toString(16).toUpperCase();
+  document.getElementById('fingerprint-data').innerHTML=
+    Object.entries(fp).map(([k,v])=>`<div class="data-row"><span class="data-label">${k.toUpperCase()}</span><span class="data-value" style="font-size:0.55rem">${v}</span></div>`).join('')+
+    `<div class="data-row" style="margin-top:8px"><span class="data-label">FINGERPRINT ID</span><span class="data-value highlight">${hash}</span></div>`;
+}
+
+// MORSE
+const MORSE={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',0:'-----',1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.',' ':'/'};
+function encodeToMorse(){
+  const text=document.getElementById('morse-input').value.toUpperCase();
+  morseCode=text.split('').map(c=>MORSE[c]||'?').join(' ');
+  document.getElementById('morse-out').textContent=morseCode;
+  toast('MORSE ENCODED');
+}
+async function transmitMorse(){
+  if(!morseCode){toast('ENCODE FIRST',true);return;}
+  if(!navigator.vibrate){toast('VIBRATION NOT SUPPORTED',true);return;}
+  const dot=80,dash=240,gap=80,letterGap=200;
+  const pattern=[];
+  morseCode.split(' ').forEach((sym,si)=>{
+    if(sym==='/')pattern.push(0,400);
+    else{
+      sym.split('').forEach((c,ci)=>{
+        pattern.push(c==='.'?dot:dash);
+        if(ci<sym.length-1)pattern.push(gap);
+      });
+      pattern.push(letterGap);
+    }
+  });
+  navigator.vibrate(pattern);
+  toast('TRANSMITTING VIA VIBRATION');
+}
+
+function triggerVibrate(){
+  if(navigator.vibrate){
+    navigator.vibrate([100,50,100,50,200]);
+    toast('VIBRATION TRIGGERED');
+  } else {
+    toast('VIBRATION NOT SUPPORTED',true);
+  }
+}
+
+// pw-len slider init
+window.addEventListener('load',()=>{
+  const slider=document.getElementById('pw-len');
+  if(slider)slider.addEventListener('input',()=>{document.getElementById('pw-len-val').textContent=slider.value;});
+});
+</script>
+</body>
+</html>
